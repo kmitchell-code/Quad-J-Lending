@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String   @default("")
+  role         String   @default("BORROWER") // BORROWER | ADMIN
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  profile      BorrowerProfile?
+  applications LoanApplication[]
+  loans        Loan[]
+  payments     Payment[]
+  documents    Document[]
+}
+
+model BorrowerProfile {
+  id           String @id @default(cuid())
+  userId       String @unique
+  businessName String @default("")
+  ein          String @default("")
+  businessType String @default("")
+  address      String @default("")
+  city         String @default("")
+  state        String @default("")
+  zip          String @default("")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model LoanApplication {
+  id                     String   @id @default(cuid())
+  userId                 String
+  status                 String   @default("SUBMITTED") // SUBMITTED | UNDER_REVIEW | APPROVED | DENIED | FUNDED
+  // Personal Info
+  businessName           String   @default("")
+  ein                    String   @default("")
+  businessType           String   @default("")
+  // Loan Details
+  loanAmount             Float
+  loanPurpose            String
+  propertyAddress        String
+  propertyCity           String   @default("")
+  propertyState          String   @default("")
+  propertyZip            String   @default("")
+  propertyType           String
+  estimatedPropertyValue Float
+  // Financial Info
+  creditScoreRange       String
+  annualRevenue          Float
+  existingDebtAmount     Float    @default(0)
+  additionalNotes        String   @default("")
+  // Admin fields
+  adminNotes             String   @default("")
+  reviewedAt             DateTime?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  loan      Loan?
+  documents Document[]
+}
+
+model Loan {
+  id               String   @id @default(cuid())
+  applicationId    String   @unique
+  userId           String
+  principalAmount  Float
+  interestRate     Float    // Annual rate as decimal, e.g. 0.12 for 12%
+  termMonths       Int
+  monthlyPayment   Float
+  startDate        DateTime
+  maturityDate     DateTime
+  status           String   @default("ACTIVE") // ACTIVE | PAID_OFF | DEFAULT | CLOSED
+  remainingBalance Float
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  application LoanApplication @relation(fields: [applicationId], references: [id])
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments    Payment[]
+  documents   Document[]
+}
+
+model Payment {
+  id                    String   @id @default(cuid())
+  loanId                String
+  userId                String
+  amount                Float
+  principal             Float
+  interest              Float
+  stripePaymentIntentId String   @default("")
+  status                String   @default("PENDING") // PENDING | COMPLETED | FAILED
+  dueDate               DateTime?
+  paidAt                DateTime?
+  createdAt             DateTime @default(now())
+
+  loan Loan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Document {
+  id            String  @id @default(cuid())
+  applicationId String?
+  loanId        String?
+  userId        String
+  name          String
+  fileUrl       String
+  fileType      String  @default("")
+  uploadedAt    DateTime @default(now())
+
+  application LoanApplication? @relation(fields: [applicationId], references: [id])
+  loan        Loan?            @relation(fields: [loanId], references: [id])
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
